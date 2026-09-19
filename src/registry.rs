@@ -280,6 +280,11 @@ impl<'reg> Registry<'reg> {
     /// Dev mode doesn't apply for pre-compiled template because it's lifecycle
     /// is not managed by the registry.
     pub fn register_template(&mut self, name: &str, tpl: Template) {
+        // A template registered from an in-memory value owns no reloadable
+        // source. Drop any stale dev-mode source left by a previous
+        // registration under the same name, so it can never override or
+        // resurrect the previous template.
+        self.template_sources.remove(name);
         self.templates.insert(name.to_string(), tpl);
     }
 
@@ -502,6 +507,10 @@ impl<'reg> Registry<'reg> {
     /// Remove a template from the registry
     pub fn unregister_template(&mut self, name: &str) {
         self.templates.remove(name);
+        // End the dev-mode reloadable source together with the compiled
+        // template, otherwise the next render in dev mode would resurrect
+        // the unregistered template from its stale source.
+        self.template_sources.remove(name);
     }
 
     /// Register a helper

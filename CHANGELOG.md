@@ -1,5 +1,27 @@
 # Change Log
 
+## [Unreleased]
+
+* [Fixed] `Registry::unregister_template` now ends a logical template
+  atomically: it removes both the compiled template and the reloadable
+  source that dev mode keeps for it (string registrations own no source;
+  file, directory and embed registrations do). Previously only the compiled
+  template was removed, so in dev mode the next render reloaded the stale
+  source and resurrected the unregistered template with its old content.
+  `Registry::register_template` (and therefore `register_template_string`
+  and `register_partial`) now also drops any stale dev-mode source left
+  under the same name, so re-registering a name from a different source
+  kind makes the new registration the single source of truth instead of
+  being overridden by the residue of the old one. No tombstones are kept:
+  a name can be re-registered freely after unregistering. The pre-existing
+  tests only asserted `templates.len()` after unregistering and never
+  rendered again in dev mode, so they missed the source-map transition
+  entirely; the new state-transition tests in
+  `tests/unregister_template.rs` cover unregister/re-register across
+  string, file and directory sources, dev-mode toggles, source-file
+  rewrites and deletion, partials, and concurrent render/unregister
+  interleavings.
+
 ## [6.4.4] - 2026-08-12
 
 * [Changed] We have to revert `preserve_json_order` as a default feature. Users
