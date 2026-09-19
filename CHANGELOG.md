@@ -1,5 +1,32 @@
 # Change Log
 
+## [Unreleased]
+
+* [Fixed] `Registry::unregister_template` now ends the complete state owned by
+  one logical template name. A template name owns its compiled `Template` in
+  `templates` and, in dev mode, its reloadable entry in `template_sources`
+  (installed by string, file, and directory registration). Previously
+  unregister removed only the compiled entry, so in dev mode the next render
+  took the source-first branch in `get_or_load_template_optional`, reloaded
+  the stale source, and silently revived the unregistered template (including
+  its old content after the source file changed, was deleted and recreated, or
+  after re-registering the same name from another source kind). Both entries
+  are now removed together as a single `&mut self` operation: no tombstone is
+  kept, there is no special case on the render path, neighboring templates,
+  partials, helpers and dev mode auto-reload keep working, and a fresh
+  registration under the same name is immediately the only source. Partials
+  remain on the same namespace and API and are not unregistered in bulk.
+* [Changed] The previous test coverage only asserted the normal-mode
+  `TemplateNotFound` result and registry map sizes. It never exercised the
+  unregister -> render/re-render transition under dev mode for string, file
+  or directory sources, source timestamp changes, file deletion/recreation,
+  cross-source-kind re-registration, duplicate unregister, partial/template
+  coexistence, or controlled render/reload-vs-unregister interleaving. The
+  new `tests/unregister_source.rs` covers these state transitions through the
+  public `Registry` API (asserting rendered content or the original error
+  variant and message), including barrier-synchronized concurrent checks that
+  old content never revives and no half-old/half-new view is observable.
+
 ## [6.4.4] - 2026-08-12
 
 * [Changed] We have to revert `preserve_json_order` as a default feature. Users

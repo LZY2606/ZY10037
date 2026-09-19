@@ -500,8 +500,16 @@ impl<'reg> Registry<'reg> {
     }
 
     /// Remove a template from the registry
+    ///
+    /// A logical template owns both its compiled state and, in dev mode, the
+    /// reloadable source it was registered from. Unregistering removes both at
+    /// once, so a later render fails with `TemplateNotFound` instead of
+    /// silently reviving the template from a stale source. Re-registering the
+    /// same name installs a fresh source as the only source. This method never
+    /// leaves a tombstone: an unregistered name is simply absent.
     pub fn unregister_template(&mut self, name: &str) {
         self.templates.remove(name);
+        self.template_sources.remove(name);
     }
 
     /// Register a helper
